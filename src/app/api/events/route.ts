@@ -29,7 +29,7 @@ export async function GET() {
       [currentUser.id]
     );
 
-    if (res && res.rows.length > 0) {
+    if (res) {
       const formatted: CalendarEventItem[] = res.rows.map((r) => ({
         id: String(r.id),
         title: r.title,
@@ -48,9 +48,9 @@ export async function GET() {
     console.error('Database query for calendar_events failed:', err);
   }
 
-  // Fallback to user-isolated dummy events if DB is empty or unreachable
-  const userDummyEvents = DUMMY_EVENTS.filter((e) => e.userId === currentUser.id);
-  return NextResponse.json(userDummyEvents);
+  // Fallback to user-isolated runtime events
+  const userEvents = DUMMY_EVENTS.filter((e) => e.userId === currentUser.id);
+  return NextResponse.json(userEvents);
 }
 
 export async function POST(req: Request) {

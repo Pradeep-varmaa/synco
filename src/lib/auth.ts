@@ -3,7 +3,6 @@ import GoogleProvider from 'next-auth/providers/google';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import bcrypt from 'bcryptjs';
 import { query } from '@/lib/db';
-import { DUMMY_USERS } from '@/lib/dummy-data';
 
 export const authOptions: NextAuthOptions = {
   session: {
@@ -43,8 +42,15 @@ export const authOptions: NextAuthOptions = {
 
         // Query database for user and authenticate strictly via Bcrypt
         try {
+          // Ensure first_login column exists in users table
+          try {
+            await query('ALTER TABLE users ADD COLUMN IF NOT EXISTS first_login BOOLEAN DEFAULT TRUE');
+          } catch {
+            // Ignore alter table error if not supported/offline
+          }
+
           const userRes = await query(
-            'SELECT id, name, email, password, image, role FROM users WHERE LOWER(email) = $1 LIMIT 1',
+            'SELECT id, name, email, password, image, role, first_login FROM users WHERE LOWER(email) = $1 LIMIT 1',
             [email]
           );
 
@@ -60,6 +66,7 @@ export const authOptions: NextAuthOptions = {
                   email: dbUser.email,
                   image: dbUser.image || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
                   role: dbUser.role || 'Member',
+                  firstLogin: dbUser.first_login !== false,
                 };
               }
             }
@@ -68,31 +75,25 @@ export const authOptions: NextAuthOptions = {
           console.error('Database query during authorize failed:', dbErr);
         }
 
-        // Fallback to DUMMY_USERS for sandbox/offline execution
-        const dummy = DUMMY_USERS.find((u) => u.email.toLowerCase() === email);
-        if (dummy) {
-          const isMatch = await bcrypt.compare(plainPassword, dummy.passwordHash);
-          if (isMatch) {
-            return {
-              id: dummy.id,
-              name: dummy.name,
-              email: dummy.email,
-              image: dummy.avatar,
-              role: dummy.role,
-            };
-          }
-        }
-
         return null;
       },
     }),
   ],
   callbacks: {
-    async jwt({ token, account, user }) {
+    async jwt({ token, account, user, trigger, session }) {
       if (user) {
         token.id = user.id;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         token.role = (user as any).role || 'Member';
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        token.firstLogin = (user as any).firstLogin ?? true;
+      }
+      if (trigger === 'update' && session) {
+        if (session.firstLogin !== undefined) {
+          token.firstLogin = session.firstLogin;
+        } else if (session.user?.firstLogin !== undefined) {
+          token.firstLogin = session.user.firstLogin;
+        }
       }
       if (account) {
         token.accessToken = account.access_token;
@@ -128,6 +129,8 @@ export const authOptions: NextAuthOptions = {
         (session.user as any).id = token.id;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (session.user as any).role = token.role;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (session.user as any).firstLogin = token.firstLogin ?? false;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (session as any).accessToken = token.accessToken;
       }

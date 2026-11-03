@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import AppShell from '@/components/layout/app-shell';
 import SessionProvider from '@/components/providers/session-provider';
+import { TeamProvider } from '@/context/team-context';
 
 export const metadata: Metadata = {
   title: 'SYNCO ',
@@ -21,9 +22,11 @@ export default function RootLayout({
     <html lang="en">
       <body>
         <SessionProvider>
-          <Suspense fallback={null}>
-            <AppShell>{children}</AppShell>
-          </Suspense>
+          <TeamProvider>
+            <Suspense fallback={null}>
+              <AppShell>{children}</AppShell>
+            </Suspense>
+          </TeamProvider>
         </SessionProvider>
       </body>
     </html>

@@ -1,7 +1,6 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { query } from '@/lib/db';
-import { DUMMY_USERS } from '@/lib/dummy-data';
 
 export interface CurrentUser {
   id: string;
@@ -24,7 +23,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let id = (session.user as any).id as string | undefined;
 
-    // Check database first
+    // Check database
     try {
       const dbRes = await query(
         `SELECT u.id, u.name, u.email, u.role, u.image, u.created_at, tm.department
@@ -38,39 +37,26 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
         const row = dbRes.rows[0];
         return {
           id: String(row.id),
-          name: row.name || session.user.name || 'User',
+          name: row.name || session.user.name || email.split('@')[0],
           email: row.email,
           role: row.role || 'Member',
-          department: row.department || 'Engineering',
+          department: row.department || 'General',
           image: row.image || session.user.image || '',
-          createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at || '',
+          createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at || new Date().toISOString(),
         };
       }
     } catch (e) {
       console.warn('Could not query users table for current user details:', e);
     }
 
-    // Fallback to DUMMY_USERS
-    const dummy = DUMMY_USERS.find((u) => u.email.toLowerCase() === email);
-    if (dummy) {
-      return {
-        id: dummy.id,
-        name: dummy.name,
-        email: dummy.email,
-        role: dummy.role,
-        department: dummy.department,
-        image: dummy.avatar,
-        createdAt: '2026-10-01T00:00:00.000Z',
-      };
-    }
-
+    // Dynamic session fallback
     return {
-      id: id || 'usr-default',
-      name: session.user.name || 'User',
+      id: id || `usr-${email.replace(/[^a-z0-9]/g, '_')}`,
+      name: session.user.name || email.split('@')[0],
       email,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      role: (session.user as any).role || 'Member',
-      department: 'Engineering',
+      role: (session.user as any)?.role || 'Member',
+      department: 'General',
       image: session.user.image || '',
       createdAt: new Date().toISOString(),
     };

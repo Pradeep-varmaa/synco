@@ -17,6 +17,7 @@ import {
   ExternalLink,
   ShieldCheck,
   Users,
+  RotateCcw,
 } from 'lucide-react';
 import styles from './customers.module.css';
 
@@ -38,24 +39,6 @@ interface CustomerEmailItem {
 // Pre-defined customer templates
 const TEMPLATES = [
   {
-    id: 'feature_update',
-    name: 'Feature Update & Release',
-    subject: 'SYNCO Product Update: New Calendar & Multi-Color Task Views',
-    body: `Hello {customer_name},\n\nWe are delighted to announce that your SYNCO workspace has been updated with our latest productivity enhancements.\n\nKey highlights in this release:\n- Responsive calendar grid with compressed height and clean view switching\n- Dynamic multi-color task highlighting to distinguish parallel initiatives\n- Direct email dispatch with verified brand signature verification\n\nLet us know if you or your team have any questions or feedback. We are always here to help you get the most out of your workflow.\n\nWarm regards,`,
-  },
-  {
-    id: 'welcome_onboard',
-    name: 'Welcome & Onboarding',
-    subject: 'Welcome to SYNCO - Getting Started with Your Team Workspace',
-    body: `Dear {customer_name},\n\nWelcome to SYNCO! We are thrilled to partner with {customer_company} to help streamline your team coordination, task delegation, and calendar synchronization.\n\nTo help your team get started immediately:\n1. Log in to your dedicated portal at https://synco.app/login\n2. Sync your Google Calendar in your Settings panel\n3. Assign tasks directly across departments with automated mail notifications\n\nPlease reply directly to this mail if you would like a personalized demo session.\n\nBest regards,`,
-  },
-  {
-    id: 'meeting_followup',
-    name: 'Meeting Follow-up & Tasks',
-    subject: 'Follow-up & Key Action Items from Our Strategy Session',
-    body: `Hi {customer_name},\n\nThank you for the productive discussion earlier today regarding our upcoming milestones. Below is a recap of the key action items we aligned on:\n\n- Task Delegation: Team assignments have been logged in your SYNCO dashboard\n- Timeline: Review scheduled for next Friday at 10:00 AM\n- Calendar Sync: All scheduled milestones are now synchronized\n\nPlease let us know if anything needs adjustments before we proceed.\n\nSincerely,`,
-  },
-  {
     id: 'custom_blank',
     name: 'Custom / Blank',
     subject: '',
@@ -63,13 +46,8 @@ const TEMPLATES = [
   },
 ];
 
-// Quick customer contacts
-const QUICK_CUSTOMERS = [
-  { name: 'Sarah Jenkins', email: 'sarah.jenkins@acmecorp.com', company: 'Acme Corporation' },
-  { name: 'David Chen', email: 'david.chen@innovatetech.io', company: 'InnovateTech' },
-  { name: 'Elena Rostova', email: 'elena@apexlogistics.com', company: 'Apex Logistics' },
-  { name: 'Marcus Vance', email: 'marcus@vancetech.com', company: 'Vance Technologies' },
-];
+// Dynamic customer contacts derived from sent email history
+
 
 export default function CustomersView() {
   const { data: session } = useSession();
@@ -83,7 +61,7 @@ export default function CustomersView() {
   const [customerCompany, setCustomerCompany] = useState('');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
-  const [selectedTemplate, setSelectedTemplate] = useState('feature_update');
+  const [selectedTemplate, setSelectedTemplate] = useState('custom_blank');
   const [showLivePreview, setShowLivePreview] = useState(false);
 
   // Status & UI State
@@ -117,10 +95,10 @@ export default function CustomersView() {
   useEffect(() => {
     fetchEmails();
     // Pre-populate with default template
-    applyTemplate('feature_update', 'Sarah Jenkins', 'Acme Corporation');
-    setCustomerName('Sarah Jenkins');
-    setCustomerEmail('sarah.jenkins@acmecorp.com');
-    setCustomerCompany('Acme Corporation');
+    applyTemplate('custom_blank', '', '');
+    setCustomerName('');
+    setCustomerEmail('');
+    setCustomerCompany('');
   }, []);
 
   const applyTemplate = (templateId: string, name = customerName, company = customerCompany) => {
@@ -144,22 +122,29 @@ export default function CustomersView() {
     applyTemplate(selectedTemplate, customer.name, customer.company);
   };
 
+  const handleClearFields = () => {
+    setCustomerName('');
+    setCustomerEmail('');
+    setCustomerCompany('');
+    setSubject('');
+    setBody('');
+    setSelectedTemplate('custom_blank');
+    setAlert(null);
+  };
+
   const handleSendMail = async (e: React.FormEvent) => {
     e.preventDefault();
     setAlert(null);
 
-    if (!customerEmail.trim()) {
-      setAlert({ type: 'error', message: 'Customer recipient email is required.' });
+    const targetEmail = customerEmail.trim();
+    if (!targetEmail) {
+      setAlert({ type: 'error', message: 'Please enter a recipient customer email address.' });
       return;
     }
-    if (!subject.trim()) {
-      setAlert({ type: 'error', message: 'Please provide an email subject.' });
-      return;
-    }
-    if (!body.trim()) {
-      setAlert({ type: 'error', message: 'Email body cannot be empty.' });
-      return;
-    }
+    const targetName = customerName.trim() || targetEmail.split('@')[0];
+    const targetCompany = customerCompany.trim();
+    const targetSubject = subject.trim() || 'Workspace Communication';
+    const targetBody = body.trim() || 'Please find our update attached below.';
 
     setIsSending(true);
     try {
@@ -167,11 +152,11 @@ export default function CustomersView() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          customerName,
-          customerEmail,
-          customerCompany,
-          subject,
-          body,
+          customerName: targetName,
+          customerEmail: targetEmail,
+          customerCompany: targetCompany,
+          subject: targetSubject,
+          body: targetBody,
         }),
       });
 
@@ -179,10 +164,16 @@ export default function CustomersView() {
       if (res.ok && result.success) {
         setAlert({
           type: 'success',
-          message: `Email dispatched to ${customerEmail} and recorded in sent history with timestamp!`,
+          message: `Email dispatched to ${targetEmail} and recorded in sent history with timestamp!`,
         });
         fetchEmails();
-        // Reset or prepare next
+
+        // Clear all fields so the form is clean and ready for the next message
+        setCustomerName('');
+        setCustomerEmail('');
+        setCustomerCompany('');
+        setSubject('');
+        setBody('');
         setSelectedTemplate('custom_blank');
       } else {
         setAlert({ type: 'error', message: result.error || 'Failed to dispatch email.' });
@@ -287,7 +278,7 @@ export default function CustomersView() {
           </div>
           <div className={styles.metricContent}>
             <span className={styles.metricValue}>
-              {new Set(emails.map((e) => e.customerEmail.toLowerCase())).size || 3}
+              {new Set(emails.map((e) => e.customerEmail.toLowerCase())).size}
             </span>
             <span className={styles.metricLabel}>Active Customer Accounts</span>
           </div>
@@ -339,7 +330,6 @@ export default function CustomersView() {
 
             {/* Quick Templates Strip */}
             <div className={styles.templateStrip}>
-              <span className={styles.templateLabel}>Message Templates</span>
               <div className={styles.templateButtons}>
                 {TEMPLATES.map((tmpl) => (
                   <button
@@ -355,7 +345,7 @@ export default function CustomersView() {
             </div>
 
             {/* Quick Customers Picker */}
-            <div className={styles.templateStrip}>
+            {/* <div className={styles.templateStrip}>
               <span className={styles.templateLabel}>Quick Recipient Select</span>
               <div className={styles.clientPillsGroup}>
                 {QUICK_CUSTOMERS.map((cust) => (
@@ -370,7 +360,7 @@ export default function CustomersView() {
                   </button>
                 ))}
               </div>
-            </div>
+            </div> */}
 
             <form onSubmit={handleSendMail}>
               <div className={styles.formGrid}>
@@ -390,15 +380,13 @@ export default function CustomersView() {
                 <div className={styles.formGroup}>
                   <label className={styles.formLabel}>
                     Customer Email Address
-                    <span className={styles.requiredStar}>*</span>
                   </label>
                   <input
                     type="email"
                     className={styles.formInput}
-                    placeholder="sarah@acmecorp.com"
+                    placeholder="sarah@acmecorp.com (optional)"
                     value={customerEmail}
                     onChange={(e) => setCustomerEmail(e.target.value)}
-                    required
                   />
                 </div>
 
@@ -409,7 +397,7 @@ export default function CustomersView() {
                   <input
                     type="text"
                     className={styles.formInput}
-                    placeholder="e.g. Acme Corporation"
+                    placeholder="e.g. Acme Corporation (optional)"
                     value={customerCompany}
                     onChange={(e) => setCustomerCompany(e.target.value)}
                   />
@@ -418,29 +406,25 @@ export default function CustomersView() {
                 <div className={`${styles.formGroup} ${styles.fullSpan}`}>
                   <label className={styles.formLabel}>
                     Email Subject
-                    <span className={styles.requiredStar}>*</span>
                   </label>
                   <input
                     type="text"
                     className={styles.formInput}
-                    placeholder="Subject line"
+                    placeholder="Subject line (optional)"
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
-                    required
                   />
                 </div>
 
                 <div className={`${styles.formGroup} ${styles.fullSpan}`}>
                   <label className={styles.formLabel}>
                     Message Body
-                    <span className={styles.requiredStar}>*</span>
                   </label>
                   <textarea
                     className={styles.formTextarea}
-                    placeholder="Write your email body here..."
+                    placeholder="Write your email body here (optional)..."
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
-                    required
                   />
                 </div>
               </div>
@@ -450,14 +434,25 @@ export default function CustomersView() {
                   Sender: <strong>{senderName}</strong> ({senderEmail})
                 </div>
 
-                <button
-                  type="submit"
-                  className={styles.sendEmailBtn}
-                  disabled={isSending}
-                >
-                  <Send size={16} />
-                  <span>{isSending ? 'Sending & Storing...' : 'Send Email to Customer'}</span>
-                </button>
+                <div className={styles.actionButtonsGroup}>
+                  <button
+                    type="button"
+                    className={styles.clearBtn}
+                    onClick={handleClearFields}
+                  >
+                    <RotateCcw size={14} />
+                    <span>Clear Fields</span>
+                  </button>
+
+                  <button
+                    type="submit"
+                    className={styles.sendEmailBtn}
+                    disabled={isSending}
+                  >
+                    <Send size={16} />
+                    <span>{isSending ? 'Sending & Storing...' : 'Send Email to Customer'}</span>
+                  </button>
+                </div>
               </div>
             </form>
           </div>

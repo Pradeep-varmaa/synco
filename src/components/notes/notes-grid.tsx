@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Plus, Pin, Trash2, Pencil, Search, X } from 'lucide-react';
+import { Plus, Pin, Trash2, Pencil, Search, X, Building2, Users } from 'lucide-react';
 import { NoteItem } from '@/app/api/notes/route';
+import { useTeam } from '@/context/team-context';
 import styles from './notes.module.css';
 
 export default function NotesGrid() {
+  const { activeTeam, activeTeamId, setActiveTeamId, teams } = useTeam();
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
@@ -15,11 +17,13 @@ export default function NotesGrid() {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [category, setCategory] = useState('Ideas');
+  const [selectedTeamId, setSelectedTeamId] = useState<string>('');
   const [isPinned, setIsPinned] = useState(false);
 
   const fetchNotes = async () => {
     try {
-      const res = await fetch('/api/notes');
+      const url = activeTeam ? `/api/notes?teamId=${activeTeam.id}` : '/api/notes';
+      const res = await fetch(url);
       const data = await res.json();
       if (Array.isArray(data)) {
         setNotes(data);
@@ -31,13 +35,14 @@ export default function NotesGrid() {
 
   useEffect(() => {
     fetchNotes();
-  }, []);
+  }, [activeTeamId]);
 
   const openCreateModal = () => {
     setEditingNoteId(null);
     setTitle('');
     setContent('');
     setCategory('Ideas');
+    setSelectedTeamId(activeTeam ? activeTeam.id : '');
     setIsPinned(false);
     setModalOpen(true);
   };
@@ -47,6 +52,7 @@ export default function NotesGrid() {
     setTitle(note.title);
     setContent(note.content);
     setCategory(note.category || 'General');
+    setSelectedTeamId(note.teamId || '');
     setIsPinned(note.isPinned);
     setModalOpen(true);
   };
@@ -54,6 +60,8 @@ export default function NotesGrid() {
   const handleSaveNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
+
+    const matchedTeam = teams.find((t) => t.id === selectedTeamId);
 
     if (editingNoteId) {
       // Update existing note
@@ -65,6 +73,8 @@ export default function NotesGrid() {
           content,
           category,
           isPinned,
+          teamId: selectedTeamId || undefined,
+          teamName: matchedTeam?.name,
         }),
       });
 
@@ -85,6 +95,8 @@ export default function NotesGrid() {
           content,
           category,
           isPinned,
+          teamId: selectedTeamId || undefined,
+          teamName: matchedTeam?.name,
         }),
       });
 
@@ -103,22 +115,48 @@ export default function NotesGrid() {
     fetchNotes();
   };
 
-  const filteredNotes = notes.filter(
-    (n) =>
+  const filteredNotes = notes.filter((n) => {
+    const matchesSearch =
       n.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       n.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      n.category.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+      n.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      Boolean(n.teamName && n.teamName.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    if (!matchesSearch) return false;
+
+    if (activeTeam) {
+      return n.teamId === activeTeam.id || !n.teamId;
+    }
+    return true;
+  });
 
   return (
     <div className={styles.notesContainer}>
+      {activeTeam && (
+        <div className={styles.activeTeamScopeBar}>
+          <div className={styles.scopeLeft}>
+            <Building2 size={16} />
+            <span>
+              Team Knowledge Base: <strong>{activeTeam.name}</strong>
+            </span>
+          </div>
+          <button
+            type="button"
+            className={styles.clearScopeBtn}
+            onClick={() => setActiveTeamId('ALL')}
+          >
+            Show All Notes
+          </button>
+        </div>
+      )}
+
       <div className={styles.notesHeader}>
         <div className={styles.searchBar}>
           <Search size={16} />
           <input
             type="text"
             className={styles.searchInput}
-            placeholder="Search notes by keyword or tag..."
+            placeholder="Search notes or team knowledge..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -143,7 +181,15 @@ export default function NotesGrid() {
           {filteredNotes.map((note) => (
             <div key={note.id} className={styles.noteCard}>
               <div className={styles.noteTop}>
-                <span className={styles.categoryBadge}>{note.category}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                  <span className={styles.categoryBadge}>{note.category}</span>
+                  {note.teamName && (
+                    <span className={styles.teamBadgePill}>
+                      <Users size={10} />
+                      <span>{note.teamName}</span>
+                    </span>
+                  )}
+                </div>
                 {note.isPinned && <Pin size={16} className={styles.notePin} />}
               </div>
 
@@ -192,7 +238,7 @@ export default function NotesGrid() {
           <div className={styles.modalContent}>
             <div className={styles.modalHeader}>
               <h3 className={styles.modalTitle}>
-                {editingNoteId ? 'Edit Note' : 'Create New Note'}
+                {editingNoteId ? 'Edit Note' : 'Create Note'}
               </h3>
               <button
                 type="button"
@@ -205,11 +251,11 @@ export default function NotesGrid() {
 
             <form onSubmit={handleSaveNote} className={styles.formGroup}>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Title</label>
+                <label className={styles.formLabel}>Note Title</label>
                 <input
                   type="text"
                   className={styles.formInput}
-                  placeholder="Note title..."
+                  placeholder="e.g. Architecture decisions"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   required
@@ -217,46 +263,67 @@ export default function NotesGrid() {
               </div>
 
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Category / Tag</label>
-                <input
-                  type="text"
+                <label className={styles.formLabel}>Team Knowledge Scope (Optional)</label>
+                <select
                   className={styles.formInput}
-                  placeholder="e.g. Design, Sprint, Reference"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                />
+                  value={selectedTeamId}
+                  onChange={(e) => setSelectedTeamId(e.target.value)}
+                >
+                  <option value="">Personal / General (No Team)</option>
+                  {teams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Content</label>
+                <label className={styles.formLabel}>Category</label>
+                <select
+                  className={styles.formInput}
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                >
+                  <option value="Ideas">Ideas</option>
+                  <option value="Development">Development</option>
+                  <option value="Strategy">Strategy</option>
+                  <option value="Design">Design</option>
+                  <option value="General">General</option>
+                </select>
+              </div>
+
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>Note Content</label>
                 <textarea
                   className={styles.formTextarea}
-                  placeholder="Write your note here..."
+                  placeholder="Write your note markdown or text..."
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
-                  required
+                  rows={5}
                 />
               </div>
 
-              <label className={styles.checkboxContainer}>
+              <div className={styles.checkboxGroup}>
                 <input
                   type="checkbox"
+                  id="pinNote"
                   checked={isPinned}
                   onChange={(e) => setIsPinned(e.target.checked)}
                 />
-                <span className={styles.checkboxLabel}>Pin this note to the top</span>
-              </label>
+                <label htmlFor="pinNote">Pin this note to top</label>
+              </div>
 
-              <div className={styles.modalFooter}>
+              <div className={styles.modalActions}>
                 <button
                   type="button"
-                  className={styles.cancelModalButton}
+                  className={styles.cancelButton}
                   onClick={() => setModalOpen(false)}
                 >
                   Cancel
                 </button>
-                <button type="submit" className={styles.submitModalButton}>
-                  {editingNoteId ? 'Update Note' : 'Save Note'}
+                <button type="submit" className={styles.submitButton}>
+                  {editingNoteId ? 'Save Changes' : 'Create Note'}
                 </button>
               </div>
             </form>

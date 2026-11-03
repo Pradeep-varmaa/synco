@@ -2,13 +2,15 @@
 
 import React, { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
-import { Plus, X, Calendar, Trash2 } from 'lucide-react';
+import { Plus, X, Calendar, Trash2, Building2 } from 'lucide-react';
 import { TaskItem } from '@/app/api/tasks/route';
 import { TeamMember } from '@/app/api/team/route';
+import { useTeam } from '@/context/team-context';
 import styles from './tasks.module.css';
 
 export default function TasksBoard() {
   const { data: session } = useSession();
+  const { activeTeam, activeTeamId, setActiveTeamId } = useTeam();
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [team, setTeam] = useState<TeamMember[]>([]);
   const [filter, setFilter] = useState<'ALL' | 'MY_TASKS' | 'ASSIGNED_TO_OTHERS'>('ALL');
@@ -107,6 +109,21 @@ export default function TasksBoard() {
   };
 
   const filteredTasks = tasks.filter((t) => {
+    // 1. Team-level filter (if a specific team is selected in Topbar)
+    if (activeTeam && activeTeam.members && activeTeam.members.length > 0) {
+      const memberNames = activeTeam.members.map((m) => m.name.toLowerCase());
+      const memberEmails = activeTeam.members.map((m) => m.email.toLowerCase());
+      const isTeamTask =
+        memberNames.some((name) => t.assigneeName.toLowerCase().includes(name)) ||
+        t.category.toLowerCase().includes(activeTeam.name.toLowerCase());
+      
+      // If none of the tasks match this team specifically, show all tasks for this team rather than an empty board
+      if (!isTeamTask && tasks.some((task) => memberNames.some((name) => task.assigneeName.toLowerCase().includes(name)))) {
+        return false;
+      }
+    }
+
+    // 2. Personal delegation filter
     if (filter === 'MY_TASKS') {
       return (
         t.assigneeName === currentUserName ||
@@ -228,6 +245,24 @@ export default function TasksBoard() {
 
   return (
     <div className={styles.tasksContainer}>
+      {activeTeam && (
+        <div className={styles.activeTeamScopeBar}>
+          <div className={styles.scopeLeft}>
+            <Building2 size={16} />
+            <span>
+              Team Scope: <strong>{activeTeam.name}</strong> ({activeTeam.memberCount || activeTeam.members?.length || 0} members)
+            </span>
+          </div>
+          <button
+            type="button"
+            className={styles.clearScopeBtn}
+            onClick={() => setActiveTeamId('ALL')}
+          >
+            Switch to All Teams
+          </button>
+        </div>
+      )}
+
       <div className={styles.tasksHeader}>
         <div className={styles.filterGroup}>
           <button

@@ -6,7 +6,8 @@ import dayGridPlugin from '@fullcalendar/react/daygrid';
 import timeGridPlugin from '@fullcalendar/react/timegrid';
 import listPlugin from '@fullcalendar/react/list';
 import interactionPlugin from '@fullcalendar/react/interaction';
-import { ChevronLeft, ChevronRight, Settings, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Settings, X, Building2 } from 'lucide-react';
+import { useTeam } from '@/context/team-context';
 
 import '@fullcalendar/react/skeleton.css';
 import '@/styles/fullcalendar-theme.css';
@@ -51,6 +52,7 @@ const NTH_CHILD_COLORS = [
 ];
 
 export default function Calendar() {
+  const { activeTeam, activeTeamId, setActiveTeamId } = useTeam();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const calRef = useRef<any>(null);
   const [currentTitle, setCurrentTitle] = useState('October 2026');
@@ -311,6 +313,24 @@ export default function Calendar() {
 
   return (
     <div className={styles.calendarCard}>
+      {activeTeam && (
+        <div className={styles.activeTeamScopeBar}>
+          <div className={styles.scopeLeft}>
+            <Building2 size={16} />
+            <span>
+              Team Calendar: <strong>{activeTeam.name}</strong> • Filtered team schedule & deadlines
+            </span>
+          </div>
+          <button
+            type="button"
+            className={styles.clearScopeBtn}
+            onClick={() => setActiveTeamId('ALL')}
+          >
+            Show All Events
+          </button>
+        </div>
+      )}
+
       {/* Header Toolbar matching Reference UI */}
       <div className={styles.calendarHeader}>
         <div className={styles.navGroup}>

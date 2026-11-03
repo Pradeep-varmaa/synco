@@ -159,6 +159,8 @@ export async function sendTaskAssignmentMail(params: {
       })
     : 'No due date set';
 
+  const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
+
   const vars: Record<string, string> = {
     user_name: params.assigneeName || 'Team Member',
     task_title: params.taskTitle,
@@ -166,8 +168,8 @@ export async function sendTaskAssignmentMail(params: {
     due_date: formattedDate,
     category: params.category || 'General',
     description: params.description || 'No additional details provided.',
-    taskUrl: params.taskUrl || 'http://localhost:3000/tasks',
-    task_url: params.taskUrl || 'http://localhost:3000/tasks',
+    taskUrl: params.taskUrl || `${baseUrl}/tasks`,
+    task_url: params.taskUrl || `${baseUrl}/tasks`,
   };
 
   const subject = populateTemplate(template.subject, vars);
@@ -191,13 +193,15 @@ export async function sendUserInvitationMail(params: {
 }) {
   const template = await getMailTemplate('user_invitation');
 
+  const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
+
   const vars: Record<string, string> = {
     user_name: params.name || 'Team Member',
     organization_name: params.organizationName || 'SYNCO Workspace',
     email: params.email,
     default_password: params.defaultPassword,
     role: params.role || 'Member',
-    login_url: params.loginUrl || 'http://localhost:3000/login',
+    login_url: params.loginUrl || `${baseUrl}/login`,
   };
 
   const subject = populateTemplate(template.subject, vars);
@@ -216,31 +220,36 @@ export function generateCustomerMailHtml(params: {
   senderEmail: string;
   senderRole?: string;
   senderDepartment?: string;
-  customerName: string;
+  customerName?: string;
   customerCompany?: string;
-  subject: string;
-  body: string;
+  subject?: string;
+  body?: string;
 }): string {
   const {
     senderName,
     senderEmail,
     senderRole = 'Solutions Specialist',
     senderDepartment = 'Customer Success',
-    customerName,
+    customerName = 'Valued Customer',
     customerCompany,
-    subject,
-    body,
+    subject = 'SYNCO Communication',
+    body = '',
   } = params;
 
-  // Format body text with paragraphs
-  const paragraphs = body
+  // Format body text with paragraphs; if empty, render a clean greeting note
+  const rawParagraphs = (body || '')
     .split('\n')
-    .filter((line) => line.trim().length > 0)
-    .map(
-      (line) =>
-        `<p style="margin: 0 0 16px 0; font-size: 15px; line-height: 1.65; color: #334155;">${line}</p>`
-    )
-    .join('');
+    .filter((line) => line.trim().length > 0);
+
+  const paragraphs =
+    rawParagraphs.length > 0
+      ? rawParagraphs
+          .map(
+            (line) =>
+              `<p style="margin: 0 0 16px 0; font-size: 15px; line-height: 1.65; color: #334155;">${line}</p>`
+          )
+          .join('')
+      : '<p style="margin: 0 0 16px 0; font-size: 15px; line-height: 1.65; color: #334155;">Hello, please find our workspace update and attached verified brand signature below.</p>';
 
   return `
 <!DOCTYPE html>

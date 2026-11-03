@@ -16,7 +16,7 @@ export interface TeamMember {
 export async function GET() {
   try {
     const res = await query('SELECT * FROM team_members ORDER BY name ASC');
-    if (res && res.rows.length > 0) {
+    if (res) {
       const formatted: TeamMember[] = res.rows.map((r) => ({
         id: String(r.id),
         name: r.name,
@@ -31,7 +31,7 @@ export async function GET() {
     console.error('Database query for team_members failed:', e);
   }
 
-  // Fallback to DUMMY_USERS
+  // Fallback to runtime members
   const fallbackMembers: TeamMember[] = DUMMY_USERS.map((u) => ({
     id: u.id,
     name: u.name,
@@ -122,7 +122,7 @@ export async function POST(req: Request) {
       defaultPassword,
       role: memberRole,
       organizationName: 'SYNCO Workspace',
-      loginUrl: 'http://localhost:3000/login',
+      loginUrl: `${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/login`,
     }).catch((mailErr) => {
       console.error('Failed to send invitation email:', mailErr);
     });

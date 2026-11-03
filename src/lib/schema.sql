@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
     password VARCHAR(255),
     image TEXT,
     role VARCHAR(50) DEFAULT 'Member',
+    first_login BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -132,3 +133,78 @@ CREATE TABLE IF NOT EXISTS customer_emails (
     status VARCHAR(50) DEFAULT 'SENT',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- ========================================================
+-- ENTERPRISE MULTI-TEAM & EXTERNAL INGESTION TABLES
+-- ========================================================
+
+-- 11. Organizations Table (Tenant container)
+CREATE TABLE IF NOT EXISTS organizations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(255) NOT NULL,
+    slug VARCHAR(100) UNIQUE NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 12. Teams Table (Supports native teams and teams synced from external apps)
+CREATE TABLE IF NOT EXISTS teams (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID,
+    external_id VARCHAR(255),
+    name VARCHAR(255) NOT NULL,
+    slug VARCHAR(100),
+    description TEXT,
+    lead_user_id UUID,
+    source VARCHAR(50) DEFAULT 'manual', -- 'manual', 'external_api', 'scim'
+    status VARCHAR(50) DEFAULT 'ACTIVE',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Unique index for external syncing: prevents duplicate teams when synced from outside apps
+CREATE UNIQUE INDEX IF NOT EXISTS idx_teams_external_id ON teams (external_id) WHERE external_id IS NOT NULL;
+
+-- 13. Team Memberships Table (Many-to-many link between users and teams)
+CREATE TABLE IF NOT EXISTS team_memberships (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    team_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    role VARCHAR(50) DEFAULT 'MEMBER', -- 'OWNER', 'LEAD', 'MEMBER', 'VIEWER'
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_team_user ON team_memberships (team_id, user_id);
+
+-- 14. API Keys Table (Authentication for external apps to push teams & sync users)
+CREATE TABLE IF NOT EXISTS api_keys (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID,
+    name VARCHAR(255) NOT NULL,
+    key_prefix VARCHAR(32) NOT NULL,
+    key_hash VARCHAR(255) NOT NULL,
+    permissions JSONB DEFAULT '["teams:read", "teams:write", "members:write"]'::jsonb,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    last_used_at TIMESTAMP WITH TIME ZONE
+);
+
+-- 15. External Sync Logs Table (Audit trail for external app sync events)
+CREATE TABLE IF NOT EXISTS external_sync_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID,
+    source_app VARCHAR(255),
+    action VARCHAR(100),
+    payload JSONB,
+    status VARCHAR(50) DEFAULT 'SUCCESS',
+    error_message TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Ensure team_id column exists on core entities
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS team_id UUID;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS organization_id UUID;
+ALTER TABLE calendar_events ADD COLUMN IF NOT EXISTS team_id UUID;
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS team_id UUID;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS organization_id UUID;
+

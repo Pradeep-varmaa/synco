@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import Sidebar from '@/components/sidebar/sidebar';
 import Topbar from '@/components/topbar/topbar';
+import FirstLoginModal from '@/components/auth/first-login-modal';
 import styles from './app-shell.module.css';
 
 interface AppShellProps {
@@ -20,15 +21,19 @@ const titlesByPath: Record<string, string> = {
   '/customers': 'Customer Communications',
   '/settings': 'Settings',
   '/profile': 'My Profile',
+  '/change-password': 'Change Password',
 };
 
 export default function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const [passwordChangeCompleted, setPasswordChangeCompleted] = useState(false);
   const currentTitle = titlesByPath[pathname] || 'SYNCO';
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
+
+  const isFirstLogin = Boolean(session?.user?.firstLogin && !passwordChangeCompleted);
 
   // Client-side session check: if unauthenticated on a protected page, automatically push to /login
   useEffect(() => {
@@ -57,6 +62,9 @@ export default function AppShell({ children }: AppShellProps) {
 
   return (
     <div className={styles.shellContainer}>
+      {isFirstLogin && (
+        <FirstLoginModal onSuccess={() => setPasswordChangeCompleted(true)} />
+      )}
       <Sidebar
         isOpen={mobileDrawerOpen}
         onClose={handleCloseMobileDrawer}

@@ -3,6 +3,7 @@
 import React from 'react';
 import { Menu, Search } from 'lucide-react';
 import UserHoverCard from './user-hover-card';
+import TeamSwitcher from './team-switcher';
 import styles from './topbar.module.css';
 
 interface TopbarProps {
@@ -27,6 +28,7 @@ export default function Topbar({ title = 'Calendar', onToggleSidebar }: TopbarPr
       </div>
 
       <div className={styles.actionsSection}>
+        <TeamSwitcher />
         <button
           type="button"
           className={styles.searchIconButton}

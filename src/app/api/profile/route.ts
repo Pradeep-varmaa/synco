@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { query } from '@/lib/db';
 import { getCurrentUser } from '@/lib/current-user';
-import { DUMMY_TASKS, DUMMY_EVENTS, DUMMY_NOTES } from '@/lib/dummy-data';
+import { updateDummyUserPassword } from '@/lib/dummy-data';
 
 export async function GET() {
   const currentUser = await getCurrentUser();
@@ -27,17 +27,10 @@ export async function GET() {
       [currentUser.id, currentUser.email]
     );
 
-    if (taskRes && taskRes.rows.length > 0) {
+    if (taskRes) {
       totalTasks = taskRes.rows.length;
       pendingTasks = taskRes.rows.filter((r) => r.status !== 'COMPLETED').length;
       completedTasks = taskRes.rows.filter((r) => r.status === 'COMPLETED').length;
-    } else {
-      const dummyT = DUMMY_TASKS.filter(
-        (t) => t.creatorId === currentUser.id || t.assigneeId === currentUser.id
-      );
-      totalTasks = dummyT.length;
-      pendingTasks = dummyT.filter((t) => t.status !== 'COMPLETED').length;
-      completedTasks = dummyT.filter((t) => t.status === 'COMPLETED').length;
     }
 
     // 2. Calendar Event Metrics
@@ -47,16 +40,12 @@ export async function GET() {
     );
 
     const todayStr = new Date().toISOString().split('T')[0];
-    if (eventRes && eventRes.rows.length > 0) {
+    if (eventRes) {
       totalEvents = eventRes.rows.length;
       todayEvents = eventRes.rows.filter((r) => {
         const d = r.start_time instanceof Date ? r.start_time.toISOString() : String(r.start_time);
         return d.startsWith(todayStr);
       }).length;
-    } else {
-      const dummyE = DUMMY_EVENTS.filter((e) => e.userId === currentUser.id);
-      totalEvents = dummyE.length;
-      todayEvents = dummyE.filter((e) => e.start.startsWith(todayStr)).length;
     }
 
     // 3. Notes Metrics
@@ -66,23 +55,9 @@ export async function GET() {
     );
     if (noteRes) {
       totalNotes = noteRes.rows.length;
-    } else {
-      totalNotes = DUMMY_NOTES.filter((n) => n.userId === currentUser.id).length;
     }
   } catch (err) {
     console.error('Error computing profile statistics:', err);
-    // Fallback to dummy stores
-    const dummyT = DUMMY_TASKS.filter(
-      (t) => t.creatorId === currentUser.id || t.assigneeId === currentUser.id
-    );
-    totalTasks = dummyT.length;
-    pendingTasks = dummyT.filter((t) => t.status !== 'COMPLETED').length;
-    completedTasks = dummyT.filter((t) => t.status === 'COMPLETED').length;
-
-    const dummyE = DUMMY_EVENTS.filter((e) => e.userId === currentUser.id);
-    totalEvents = dummyE.length;
-    todayEvents = dummyE.length;
-    totalNotes = DUMMY_NOTES.filter((n) => n.userId === currentUser.id).length;
   }
 
   return NextResponse.json({
@@ -142,10 +117,12 @@ export async function PUT(req: Request) {
       }
 
       const hashedNew = await bcrypt.hash(newPassword, 10);
-      await query('UPDATE users SET password = $1 WHERE id::text = $2', [
+      await query('UPDATE users SET password = $1, first_login = FALSE WHERE id::text = $2', [
         hashedNew,
         currentUser.id,
       ]);
+      updateDummyUserPassword(currentUser.id, hashedNew);
+      updateDummyUserPassword(currentUser.email, hashedNew);
     }
 
     // Update user info

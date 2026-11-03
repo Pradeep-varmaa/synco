@@ -5,7 +5,7 @@ import { DUMMY_USERS } from "@/lib/dummy-data";
 export async function GET() {
   try {
     const res = await query('SELECT id, name, email, role, image, created_at FROM users');
-    if (res && res.rows.length > 0) {
+    if (res) {
       return NextResponse.json({ success: true, users: res.rows });
     }
   } catch (err) {

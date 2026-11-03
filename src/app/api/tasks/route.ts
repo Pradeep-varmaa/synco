@@ -37,7 +37,7 @@ export async function GET() {
       [currentUser.id, currentUser.email]
     );
 
-    if (res && res.rows.length > 0) {
+    if (res) {
       const formatted: TaskItem[] = res.rows.map((r) => ({
         id: String(r.id),
         title: r.title,
@@ -58,11 +58,11 @@ export async function GET() {
     console.error('Database query for tasks failed:', e);
   }
 
-  // Fallback to user-isolated dummy tasks if DB is empty or unreachable
-  const userDummyTasks = DUMMY_TASKS.filter(
+  // Fallback to user-isolated runtime tasks
+  const userTasks = DUMMY_TASKS.filter(
     (t) => t.creatorId === currentUser.id || t.assigneeId === currentUser.id
   );
-  return NextResponse.json(userDummyTasks);
+  return NextResponse.json(userTasks);
 }
 
 export async function POST(req: Request) {
