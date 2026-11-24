@@ -9,6 +9,7 @@ import {
   CheckSquare,
   FileText,
   Mail,
+  Users,
   User,
   Settings,
   X,
@@ -29,6 +30,7 @@ export default function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const [pendingTasksCount, setPendingTasksCount] = useState<number>(0);
+  const [unreadMailCount, setUnreadMailCount] = useState<number>(0);
 
   useEffect(() => {
     fetch('/api/tasks')
@@ -38,6 +40,15 @@ export default function Sidebar({
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const pending = data.filter((t: any) => t.status !== 'COMPLETED').length;
           setPendingTasksCount(pending);
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/mail?folder=INBOX&limit=1')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && typeof data.unreadCount === 'number') {
+          setUnreadMailCount(data.unreadCount);
         }
       })
       .catch(() => {});
@@ -54,7 +65,14 @@ export default function Sidebar({
       badge: pendingTasksCount > 0 ? pendingTasksCount : undefined,
     },
     { id: 'notes', label: 'Notes', href: '/notes', icon: <FileText size={20} /> },
-    { id: 'customers', label: 'Customers', href: '/customers', icon: <Mail size={20} /> },
+    {
+      id: 'mail',
+      label: 'Mail',
+      href: '/mail',
+      icon: <Mail size={20} />,
+      badge: unreadMailCount > 0 ? unreadMailCount : undefined,
+    },
+    { id: 'customers', label: 'Customers', href: '/customers', icon: <Users size={20} /> },
     { id: 'profile', label: 'Profile', href: '/profile', icon: <User size={20} /> },
     { id: 'settings', label: 'Settings', href: '/settings', icon: <Settings size={20} /> },
   ];

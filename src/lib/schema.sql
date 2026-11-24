@@ -201,6 +201,32 @@ CREATE TABLE IF NOT EXISTS external_sync_logs (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 16. Emails Table (Enterprise Mail Hub: Inbox, Sent, Drafts, Trash with IMAP & SMTP sync)
+CREATE TABLE IF NOT EXISTS emails (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id VARCHAR(255),
+    folder VARCHAR(50) DEFAULT 'INBOX', -- 'INBOX', 'SENT', 'DRAFTS', 'TRASH'
+    message_id VARCHAR(255),
+    sender_name VARCHAR(255),
+    sender_email VARCHAR(255) NOT NULL,
+    recipient_name VARCHAR(255),
+    recipient_email VARCHAR(255) NOT NULL,
+    cc VARCHAR(500),
+    bcc VARCHAR(500),
+    subject VARCHAR(500) NOT NULL,
+    body TEXT,
+    html_content TEXT,
+    is_read BOOLEAN DEFAULT FALSE,
+    is_starred BOOLEAN DEFAULT FALSE,
+    has_attachments BOOLEAN DEFAULT FALSE,
+    status VARCHAR(50) DEFAULT 'DELIVERED', -- 'DELIVERED', 'SENT', 'DRAFT', 'FAILED'
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_emails_user_folder ON emails (user_id, folder, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_emails_user_message_id ON emails (user_id, message_id) WHERE message_id IS NOT NULL;
+
 -- Ensure team_id column exists on core entities
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS team_id UUID;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS organization_id UUID;
