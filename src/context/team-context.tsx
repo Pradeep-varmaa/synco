@@ -41,9 +41,13 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const refreshTeams = useCallback(async () => {
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/login')) {
+      setIsLoading(false);
+      return;
+    }
     try {
       const res = await fetch('/api/teams');
-      if (res.ok) {
+      if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
         const data = await res.json();
         if (data.teams && Array.isArray(data.teams)) {
           setTeams(data.teams);

@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import { query } from '@/lib/db';
 
 export const authOptions: NextAuthOptions = {
+  secret: process.env.NEXTAUTH_SECRET || 'synco_default_secret_key_123456789',
   session: {
     strategy: 'jwt',
     maxAge: 30 * 24 * 60 * 60, // 30 days

@@ -518,10 +518,6 @@ export default function CustomersView() {
                           <a href={`mailto:${senderEmail}`} className={styles.signatureEmailLink}>
                             {senderEmail}
                           </a>
-                          <span>|</span>
-                          <a href="https://synco.app" target="_blank" rel="noreferrer" className={styles.signatureWebLink}>
-                            synco.app
-                          </a>
                         </div>
                       </div>
                     </div>
@@ -559,10 +555,6 @@ export default function CustomersView() {
                     <div className={styles.signatureContactRow}>
                       <a href={`mailto:${senderEmail}`} className={styles.signatureEmailLink}>
                         {senderEmail}
-                      </a>
-                      <span>|</span>
-                      <a href="https://synco.app" target="_blank" rel="noreferrer" className={styles.signatureWebLink}>
-                        synco.app
                       </a>
                     </div>
                   </div>
@@ -740,10 +732,6 @@ export default function CustomersView() {
                       <div className={styles.signatureContactRow}>
                         <a href={`mailto:${selectedEmailModal.senderEmail}`} className={styles.signatureEmailLink}>
                           {selectedEmailModal.senderEmail}
-                        </a>
-                        <span>|</span>
-                        <a href="https://synco.app" target="_blank" rel="noreferrer" className={styles.signatureWebLink}>
-                          synco.app
                         </a>
                       </div>
                     </div>

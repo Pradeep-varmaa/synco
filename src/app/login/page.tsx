@@ -42,8 +42,8 @@ function LoginContent() {
 
       if (res?.error) {
         setErrorMessage('Invalid credentials. Please verify your email and password.');
-      } else {
-        router.push(callbackUrl);
+      } else if (res?.ok) {
+        window.location.href = callbackUrl;
       }
     } catch {
       setErrorMessage('An unexpected error occurred. Please try again.');

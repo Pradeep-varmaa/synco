@@ -55,7 +55,9 @@ export default function Calendar() {
   const { activeTeam, activeTeamId, setActiveTeamId } = useTeam();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const calRef = useRef<any>(null);
-  const [currentTitle, setCurrentTitle] = useState('October 2026');
+  const [currentTitle, setCurrentTitle] = useState(() =>
+    new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+  );
   const [currentView, setCurrentView] = useState<'dayGridMonth' | 'timeGridWeek' | 'timeGridDay' | 'listWeek'>('dayGridMonth');
   const [activeEvent, setActiveEvent] = useState<SelectedEventState | null>(null);
   const [events, setEvents] = useState<CalendarEventItem[]>([]);
@@ -410,7 +412,6 @@ export default function Calendar() {
           ref={calRef}
           plugins={plugins}
           initialView="dayGridMonth"
-          initialDate="2026-10-01"
           headerToolbar={false}
           events={events}
           eventContent={renderEventContent}

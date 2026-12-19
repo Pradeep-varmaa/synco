@@ -326,8 +326,6 @@ export function generateCustomerMailHtml(params: {
                     </div>
                     <div style="font-size: 12px; color: #64748b; line-height: 1.4;">
                       <a href="mailto:${senderEmail}" style="color: #ff5722; text-decoration: none; font-weight: 500;">${senderEmail}</a>
-                      <span style="color: #cbd5e1; margin: 0 6px;">|</span>
-                      <a href="https://synco.app" style="color: #0f172a; text-decoration: none; font-weight: 600;">synco.app</a>
                     </div>
                   </td>
                 </tr>
