@@ -28,7 +28,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
       const dbRes = await query(
         `SELECT u.id, u.name, u.email, u.role, u.image, u.created_at, tm.department
          FROM users u
-         LEFT JOIN team_members tm ON tm.user_id = u.id OR LOWER(tm.email) = LOWER(u.email)
+         LEFT JOIN team_members tm ON tm.user_id::text = u.id::text OR LOWER(tm.email) = LOWER(u.email)
          WHERE LOWER(u.email) = $1
          LIMIT 1`,
         [email]
