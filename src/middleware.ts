@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
+import { useSecureCookies } from '@/lib/auth-cookies';
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -16,6 +17,7 @@ export async function middleware(req: NextRequest) {
 
   const token = await getToken({
     req,
+    secureCookie: useSecureCookies,
     secret: process.env.NEXTAUTH_SECRET || 'synco_default_secret_key_123456789',
   });
 

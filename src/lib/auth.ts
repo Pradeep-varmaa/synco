@@ -3,8 +3,10 @@ import GoogleProvider from 'next-auth/providers/google';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import bcrypt from 'bcryptjs';
 import { query } from '@/lib/db';
+import { useSecureCookies } from '@/lib/auth-cookies';
 
 export const authOptions: NextAuthOptions = {
+  useSecureCookies,
   session: {
     strategy: 'jwt',
     maxAge: 30 * 24 * 60 * 60, // 30 days
